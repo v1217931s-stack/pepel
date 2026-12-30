@@ -35,7 +35,7 @@ main.menu button{flex-basis:45%;min-height:44px}
 <div id="view"><canvas id="c" width="576" height="640"></canvas></div>
 <div id="msg"></div><div id="btns"></div>
 </main>
-<div id="auth" hidden><b>Аккаунт</b><input id="email" type="email" autocomplete="email" autocapitalize="off" placeholder="Почта"><input id="pass" type="password" autocomplete="current-password" placeholder="Пароль (от 6 знаков)"><div id="err"></div><button id="in">Войти</button><button id="up">Создать аккаунт</button><button id="close">Назад</button></div>
+<div id="auth" hidden><b>Повелитель Пепла</b><input id="email" type="email" autocomplete="email" autocapitalize="off" placeholder="Почта"><input id="pass" type="password" autocomplete="current-password" placeholder="Пароль (от 6 знаков)"><div id="err"></div><button id="in">Войти</button><button id="up">Создать аккаунт</button></div>
 <script>
 const $=i=>document.getElementById(i);let g=$('c').getContext('2d');
 let VW=144,VH=160;
@@ -421,7 +421,7 @@ $('c').addEventListener('pointerdown',ev=>{
 /* ===== ОНЛАЙН: впишите адрес проекта и ПУБЛИЧНЫЙ ключ (anon / publishable) ===== */
 const SUPABASE_URL='https://zqbajvkrleqpjzavzivn.supabase.co',SUPABASE_KEY='sb_publishable_MkEiaOcOeUrBx6Ush9gPnA_Ru8xWKE_';
 const ONLINE=!!(SUPABASE_URL&&SUPABASE_KEY),SES='ashlord_ses';
-let ses=null,synced=false,pushTimer=0;
+let ses=null,synced=false,dirty=false,pushTimer=0;
 try{ses=JSON.parse(localStorage.getItem(SES))}catch(e){}
 const setSes=s=>{ses=s;try{s?localStorage.setItem(SES,JSON.stringify(s)):localStorage.removeItem(SES)}catch(e){}};
 async function api(path,opt={},retry=true){
@@ -437,25 +437,38 @@ async function api(path,opt={},retry=true){
  if(!r.ok)throw new Error(d?.msg||d?.message||d?.error_description||('ошибка '+r.status));
  return d;
 }
-const upload=()=>api('/rest/v1/saves',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({user_id:ses.user.id,data:S,updated_at:new Date().toISOString()})});
+const upload=(extra={})=>api('/rest/v1/saves',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({user_id:ses.user.id,data:S,updated_at:new Date().toISOString()}),...extra});
+/* автосохранение: через секунду после любого изменения и при сворачивании игры */
 function cloudPush(){
- if(!ONLINE||!ses||!synced)return;clearTimeout(pushTimer);
- pushTimer=setTimeout(()=>upload().catch(e=>{$('msg').textContent='Не удалось сохранить в облако: '+e.message}),1500);
+ if(!ses||!synced)return;S.uid=ses.user.id;S.t=Date.now();
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+ dirty=true;clearTimeout(pushTimer);pushTimer=setTimeout(flush,1000);
 }
-/* после входа решаем, какой прогресс оставить */
+function flush(extra){
+ if(!dirty||!ses||!synced)return Promise.resolve();clearTimeout(pushTimer);dirty=false;
+ return upload(extra).catch(e=>{dirty=true;$('msg').textContent='Нет связи с сервером, сохраню позже.';pushTimer=setTimeout(flush,10000);if(!ses)showAuth()});
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush({keepalive:true})});
+window.addEventListener('pagehide',()=>flush({keepalive:true}));
+function showAuth(){synced=false;$('auth').hidden=false;$('err').textContent=''}
+/* после входа: берём более свежее из облака и телефона, новому игроку даём выбор расы */
 async function sync(){
- const rows=await api('/rest/v1/saves?select=data&user_id=eq.'+ses.user.id);
- if(!rows.length){synced=true;await upload();text='Прогресс сохранён на сервере.';return world()}
- const d=rows[0].data;
- text='В облаке есть сохранение: уровень '+d.lvl+', золото '+d.gold+'. На телефоне: уровень '+S.lvl+', золото '+S.gold+'. Какое оставить?';
- ui([['Из облака',()=>{S=d;synced=true;B=null;text='Загружено из облака.';world()}],['С телефона',()=>{synced=true;text='Облако обновлено.';world()}]]);
+ const rows=await api('/rest/v1/saves?select=data&user_id=eq.'+ses.user.id),cloud=rows[0]?.data,mine=S.uid===ses.user.id;
+ if(cloud&&!(mine&&(S.t||0)>(cloud.t||0)))S=cloud;
+ else if(!cloud&&!mine&&(S.uid||!S.race))S=fresh();
+ synced=true;B=null;busy=false;walking=false;$('auth').hidden=true;
+ text=S.race?'С возвращением!':'';world();cloudPush();
 }
 function account(){
- if(ses){text='Вы вошли: '+ses.user.email;return ui([[synced?'Сохранить сейчас':'Синхронизировать',()=>(synced?upload().then(()=>{text='Сохранено.';world()}):sync()).catch(fail)],
-  ['Выйти',()=>{setSes(null);synced=false;text='Вы вышли из аккаунта.';world()}],['Назад',()=>{text='';world()}]])}
- const f=$('auth');f.hidden=false;$('err').textContent='';
+ text='Вы вошли: '+ses.user.email+'\nПрогресс сохраняется сам.';
+ ui([['Выйти',()=>flush().then(()=>{setSes(null);showAuth()})],['Назад',()=>{text='';world()}]]);
 }
-const fail=e=>{text='Ошибка: '+e.message;world()};
+function offline(e){
+ $('auth').hidden=true;if(!ses)return showAuth();
+ text='Не удалось загрузить прогресс: '+e.message;
+ ui([['Повторить',()=>sync().catch(offline)],['Выйти',()=>{setSes(null);showAuth()}]]);
+}
+const start=()=>{if(!ses)return showAuth();text='Загружаю…';ui([]);sync().catch(offline)};
 async function enter(signup){
  const email=$('email').value.trim(),password=$('pass').value,err=$('err');
  if(!email||password.length<6){err.textContent='Нужны почта и пароль не короче 6 знаков.';return}
@@ -463,12 +476,12 @@ async function enter(signup){
  try{
   const d=await api(signup?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})});
   if(!d.access_token){err.textContent='Письмо отправлено. Подтвердите почту и нажмите «Войти».';return}
-  setSes(d);$('auth').hidden=true;$('pass').value='';await sync();
- }catch(e){err.textContent=e.message}
+  setSes(d);$('pass').value='';
+ }catch(e){err.textContent=e.message;return}
+ sync().catch(offline);
 }
 if(ONLINE){
- $('in').onclick=()=>enter(false);$('up').onclick=()=>enter(true);$('close').onclick=()=>{$('auth').hidden=true};
+ $('in').onclick=()=>enter(false);$('up').onclick=()=>enter(true);
 }
-world();
-if(ONLINE&&ses)sync().catch(fail);
+start();
 </script></body></html>
