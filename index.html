@@ -23,6 +23,11 @@ button{display:flex;align-items:center;justify-content:center;gap:5px}
 #snd{flex:none;min-height:0;height:22px;padding:0 10px;font-size:12px;border-radius:8px}#top{align-items:center}
 main.menu #msg{height:auto}
 main.menu button{flex-basis:45%;min-height:44px}
+#view{border:3px solid #6b5230;border-radius:12px;box-shadow:inset 0 0 0 2px #1a1208,0 0 12px #000;background:#0c0906;overflow:hidden}
+main.menu button{flex-basis:45%}
+#msg{overflow-y:auto}
+button{background:linear-gradient(#4a3a26,#231a10);border-color:#8c6c34;box-shadow:inset 0 1px 0 rgba(255,225,150,.25),0 2px 4px #000;text-shadow:0 1px 2px #000}
+body{background:radial-gradient(circle at 50% 30%,#241c14,#0d0a07)}
 </style><meta name="apple-mobile-web-app-title" content="Пепел">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="icon.png">
@@ -284,15 +289,13 @@ function squads(){
  ui([...OURS.filter(k=>S.army[k]).map(k=>{const n=Math.min(S.split[k]||1,S.army[k]);return [U[k].n+' '+S.army[k]+': отрядов '+n,()=>{const nx=n+1;S.split[k]=nx>3||nx>S.army[k]||total+1>8?1:nx;save();squads()},false,k]}),['Назад',camp,false,'back']],true,['Отряды',OURS.filter(k=>S.army[k]).flatMap(k=>{const n=Math.min(S.split[k]||1,S.army[k]);return Array.from({length:n},(_,i)=>[k,U[k].n+' '+(Math.floor(S.army[k]/n)+(i<S.army[k]%n?1:0))])})]);
 }
 function world(){
+ ext();
+ if(S.hold){S.map[S.hold.c]=S.hold.v;S.hold=null}
  if(!S.race)return pick();
  B=null;drawMap();save();
- if(!text)text=BIOME[S.loc].n+'. Задание: разбить отряд «'+U[quest()].n+'».';
- const b=[['Моя армия',()=>{text=RACE[S.race].h+'. Свитков огня: '+S.scrolls+'. Армия: '+armyText()+'. Вещи: '+Object.entries(GEAR).map(([k,q])=>q.n+' '+S.gear[k]).join(', ')+'. '+bag()+'.';world()}]];
- if(near())b.push(['Крепость и кузница',camp]);
- else b.push(['Вернуться в крепость',()=>{S.x=2;S.y=3;text='Ты в крепости.';world()}]);
- if(ONLINE)b.push(['Рейтинг',rating],['Аккаунт',account]);
- b.push(['Новая игра',()=>{text='Точно начать заново?';ui([['Да, заново',()=>{S=fresh();text='Новый поход начался.';world()}],['Нет',()=>{text='';world()}]])}]);
- ui(b);
+ if(!text)text=BIOME[S.loc].n+'. Задание дня: разбить «'+U[quest()].n+'».'+(S.raid?'\n⚔ Налёт на замок: '+BIOME[S.raid.i].n+'!':'');
+ ui([['Инвентарь',()=>inventory(),false,'chest'],['Задания',()=>journal(),false,'scroll'],
+  [near()?'Крепость':'В крепость',near()?camp:()=>{S.x=2;S.y=3;text='Ты в крепости.';world()},false,'town'],['Меню',menu,false,'banner']]);
 }
 function path(tx,ty){
  const start=S.y*W+S.x,goal=ty*W+tx,prev={[start]:-1},q=[start];
@@ -461,6 +464,224 @@ function wake(){const A=window.AudioContext||window.webkitAudioContext;if(!A||!m
 const note=()=>{const b=$('snd');if(b)b.textContent=musicOn?'♫ вкл':'♫ выкл'};
 if($('snd')){$('snd').onclick=()=>{musicOn=!musicOn;try{localStorage.setItem('ashlord_music',musicOn?'1':'0')}catch(e){}musicOn?wake():ac?.suspend();note()};note();
  document.addEventListener('pointerdown',e=>{if(e.target.id!=='snd')wake()});document.addEventListener('visibilitychange',()=>{if(ac)document.visibilityState==='hidden'?ac.suspend():musicOn&&ac.resume()})}
+/* ================= РАСШИРЕНИЕ: вещи, NPC, квесты, налёты, тайные порталы ================= */
+RES.shard='осколки';
+Object.assign(U,{paladin:{n:'Паладины',hp:55,dmg:13,sp:4,cost:220,lv:6},crossbow:{n:'Арбалетчики',hp:20,dmg:9,sp:2,cost:200,lv:8,far:1},
+ dragon:{n:'Драконорождённые',hp:110,dmg:26,sp:5,cost:450,lv:10},champion:{n:'Чёрные рыцари',hp:45,dmg:11,sp:4}});
+OURS.push('paladin','crossbow','dragon');
+const RETIRE={sword:6,bow:8,knight:12};
+/* ---- облик ---- */
+const robe=(c1,c2)=>{P(G(6,15,c1,c2),[5.2,7],[10.8,7],[12.6,14.6],[3.4,14.6]);O('#e8b88a',8,4.8,2.5);eyes(5)};
+Object.assign(ART,{
+ paladin(){legs('#5a6474');P('#e8e4d4',[4,6.5],[12,6.5],[13,13.5],[3,13.5]);P(G(6,12,'#ffe9a0','#b07f1c'),[4.8,6.5],[11.2,6.5],[10.4,12.4],[5.6,12.4]);face(4.6,2.4);P(G(0,4,'#ffe9a0','#b07f1c'),[5.2,3.6],[5.8,.8],[8,0],[10.2,.8],[10.8,3.6]);P('#dfe7f2',[1.5,7.5],[6,7.5],[5.6,12],[3.8,14],[2,12]);L('#c8402c',.9,[3.8,8.5],[3.8,12]);L('#c8402c',.9,[2.4,9.8],[5.2,9.8]);L('#8a5a2c',1,[13,14],[13,5]);P('#aab4c4',[11.5,3],[15,3],[15,6],[11.5,6])},
+ crossbow(){legs('#2f2a38');P(G(7,13,'#8a3c3c','#46161a'),[4.8,7],[11.2,7],[11.6,12.6],[4.4,12.6]);face(5,2.3);P('#3b3f4a',[5,4],[6,2],[10,2],[11,4]);L('#7a4a24',1.6,[5,10],[14.5,9]);L('#aab4c4',1.1,[11.5,5.5],[13,9.2],[11.8,13]);L('#efe6d0',.35,[11.5,5.5],[8,9.6],[11.8,13])},
+ dragon(){const w=G(2,11,'#3f9a86','#0f4038');P(w,[6,7],[.4,2],[1,8],[3,7],[3.4,11]);P(w,[10,7],[15.6,2],[15,8],[13,7],[12.6,11]);legs('#0f4038');P(G(5,13,'#58c2a6','#176050'),[4.6,7],[11.4,7],[10.2,12.6],[5.8,12.6]);O('#4bb298',8,5,3,2.8);P('#e9d9a8',[5.6,3.4],[4,0],[7,2.4]);P('#e9d9a8',[10.4,3.4],[12,0],[9,2.4]);eyes(4.8,'#ffe14a');L('#dfe7f2',1.1,[13.5,14],[13.5,4])},
+ champion(){legs('#14121a');P('#6a1020',[4,6.5],[12,6.5],[13.5,14],[2.5,14]);P(G(6,12.5,'#575266','#1a1822'),[4.5,6.5],[11.5,6.5],[10.5,12.5],[5.5,12.5]);P(G(1,8,'#6a657a','#22202c'),[5.3,8],[5.3,3],[8,1.4],[10.7,3],[10.7,8]);L('#ff3a2a',.7,[6.2,4.8],[9.8,4.8]);P('#1a1822',[5.5,3],[3.5,0],[7,2]);P('#1a1822',[10.5,3],[12.5,0],[9,2]);L('#cfd6e2',1.2,[13,11],[14.4,1.5])},
+ npc_elder(){robe('#d8d2c0','#7a745f');P('#f4f0ea',[5.8,6],[10.2,6],[9,11.5],[7,11.5]);L('#7a4a24',.9,[13,14.5],[13,3]);O('#ffd35a',13,2.5,1.3)},
+ npc_merchant(){robe('#4f9a6a','#1f4a34');P('#c8402c',[4.5,3.6],[8,.6],[11.5,3.6]);P(G(7,14,'#b9763c','#5c3814'),[9.5,9],[14.8,9],[15.2,14.5],[9,14.5]);O('#ffd35a',12,11.5,1.3)},
+ npc_seer(){robe('#6a3a9a','#24103c');P('#3a1a5a',[4.6,6.5],[5,2],[8,.4],[11,2],[11.4,6.5],[10,3.6],[6,3.6]);O('rgba(190,140,255,.45)',12.5,10,3.4,3.4,0);O('#e2ccff',12.5,10,1.9)},
+ npc_captain(){robe('#8a5a2c','#3c2410');P('#6b768a',[5,4],[5.6,1.6],[8,.8],[10.4,1.6],[11,4]);P('#d9402c',[8,1],[9,-.6],[12,.4],[10,2]);L('#dfe7f2',1,[2.6,13],[3.6,3])},
+ secret(){const on=S.seen?.[S.loc];if(on)O('rgba(180,120,255,.45)',8,10,8,6,0);O('#5a5560',8,11,5.6,3.6);O('#474250',8,10.6,3.8,2.3,0);L(on?'#e2ccff':'#77708a',.7,[6,11.5],[8,9],[10,11.5],[6,10],[10,10])}});
+/* ---- вещи ---- */
+const RAR=[['обычный','#cfc8b8',60],['редкий','#5aa8ff',200],['эпический','#c070ff',700],['легендарный','#ffa030',2500]];
+const SLOT={weapon:{n:'Оружие',i:'weapon',e:'урон',u:[.5,1,1.75,3],m:20,names:['Железный меч','Рунный клинок','Клинок Бури','Пепельный Жнец'],c:{iron:10,wood:6}},
+ shield:{n:'Щит',i:'ward',e:'защита',u:[.25,.5,.8,1.2],m:12,names:['Дубовый щит','Окованный щит','Щит Стража','Эгида Рассвета'],c:{wood:12,iron:6}},
+ helm:{n:'Шлем',i:'helm',e:'защита',u:[.2,.4,.65,1],m:12,names:['Кожаный шлем','Стальной шлем','Шлем Ворона','Лик Древнего Короля'],c:{iron:8,leather:8}},
+ armor:{n:'Доспех',i:'armor',e:'защита',u:[.5,1,1.5,2.25],m:12,names:['Стёганка','Кольчуга','Латы Титана','Чешуя Игнара'],c:{leather:10,iron:10}},
+ gloves:{n:'Перчатки',i:'gloves',e:'урон',u:[.2,.4,.7,1.1],m:20,names:['Рукавицы','Боевые перчатки','Хватка Тролля','Длани Палача'],c:{leather:10,herb:4}},
+ boots:{n:'Сапоги',i:'boots',e:'ход',u:[0,1,1,2],m:1,names:['Сапоги ополченца','Сапоги следопыта','Поступь Ветра','Семимильные сапоги'],c:{leather:14,wood:6}},
+ ring:{n:'Кольцо',i:'ring',j:1,e:'двойной удар',u:[.5,1,1.6,2.5],m:10,names:['Медное кольцо','Кольцо Сокола','Печать Хаоса','Кольцо Пепла'],c:{silver:10,herb:4}},
+ amulet:{n:'Амулет',i:'amulet',j:1,e:'воскрешение',u:[.5,1,1.5,2.5],m:10,names:['Костяной амулет','Лунный амулет','Сердце Феникса','Слеза Богини'],c:{silver:8,herb:12}},
+ earring:{n:'Серьга',i:'earring',j:1,e:'золото',u:[.5,1,1.6,2.5],m:10,names:['Медная серьга','Серьга купца','Глаз Жадности','Капля Мидаса'],c:{silver:10,crystal:4}},
+ crown:{n:'Венец',i:'crown',j:1,e:'опыт',u:[.5,1,1.5,2.5],m:20,names:['Обруч','Венец мудреца','Корона Бури','Венец Вечности'],c:{silver:12,crystal:8}}};
+const SKEYS=Object.keys(SLOT);
+ART.helm=()=>{P(G(2,12,'#e2e8f0','#66728a'),[3,12],[3,6],[5.5,2.5],[8,1.5],[10.5,2.5],[13,6],[13,12],[10,12],[10,8],[6,8],[6,12]);L('#ffd35a',.9,[3.4,6.5],[12.6,6.5])};
+ART.gloves=()=>{P(G(3,14,'#b9763c','#5c3814'),[4,14.5],[3.5,7],[5,3],[6.5,3],[6.7,6.5],[7.5,2],[9,2],[9.2,6.5],[10.5,3],[12,3.5],[11.8,8],[14,7],[14.5,9],[11,14.5]);L('#ffd35a',.9,[4.2,12.5],[11.5,12.5])};
+ART.earring=()=>{L('#ffd35a',1,[8,1],[8,5]);O('#ffd35a',8,6,2,2);P('#6fe0ff',[8,7.5],[11.5,11.5],[8,15.5],[4.5,11.5])};
+const bonus=it=>SLOT[it.s].e==='ход'?'ход +'+SLOT[it.s].u[it.r]:SLOT[it.s].e+' +'+Math.round(SLOT[it.s].u[it.r]*SLOT[it.s].m)+'%';
+const itemName=it=>SLOT[it.s].names[it.r];
+function recompute(){
+ const g_={weapon:0,armor:0,boots:0,ring:0,amulet:0,crown:0,gold:0};
+ const map={weapon:'weapon',gloves:'weapon',armor:'armor',shield:'armor',helm:'armor',boots:'boots',ring:'ring',amulet:'amulet',crown:'crown',earring:'gold'};
+ for(const s of SKEYS){const it=S.inv.find(x=>x.id===S.equip[s]);if(it)g_[map[s]]+=SLOT[s].u[it.r]}
+ g_.armor=Math.min(5,g_.armor);S.gear=g_;
+}
+function addItem(s,r){const it={id:S.nextId++,s,r};S.inv.push(it);const cur=S.inv.find(x=>x.id===S.equip[s]);if(!cur||cur.r<r)S.equip[s]=it.id;recompute();return it}
+function ext(){
+ if(!S||S.ext===1)return;
+ const old=S.gear||{};S.inv=[];S.equip={};S.nextId=1;S.quests=[];S.cool={};S.seen={};S.secretAt={};S.raid=null;S.hold=null;
+ for(const k of ['paladin','crossbow','dragon'])S.army[k]=S.army[k]||0;
+ S.res.shard=S.res.shard||0;S.ext=1;recompute();
+ for(const k of ['weapon','armor','boots','ring','amulet','crown'])if(old[k]>0)addItem(k,Math.min(2,Math.floor(old[k])-1));
+ S.map=makeMap(S.loc||0);S.x=2;S.y=3;
+}
+/* ---- карта: жители, тайный камень, отдых боссов ---- */
+const baseMap=makeMap;
+makeMap=function(loc){
+ const m=baseMap(loc),at=(x,y,v)=>m[y*W+x]=v;
+ at(3,4,'npc_elder');at(15,8,'npc_merchant');at(8,12,'npc_seer');at(6,13,'npc_captain');
+ at(15,4,'champion:'+(4+loc*3));at(4,11,'champion:'+(5+loc*3));at(18,12,'secret');
+ if(S&&S.cool&&(S.cool[loc]||0)>S.wins)at(12,6,'');
+ return m;
+};
+/* ---- враги растут вместе с героем ---- */
+const grow=()=>1+Math.max(0,S.lvl-1)*.07;
+const BOSSBASE=BOSS.map((b,i)=>({hp:U['boss'+i].hp,dmg:U['boss'+i].dmg}));
+const GBASE=GARRISON.map(g_=>g_.map(x=>[...x]));
+const baseFight=fight;
+fight=function(c,siege){
+ const [t,n,base]=S.map[c].split(':');
+ if(siege)GARRISON[siege.i]=GBASE[siege.i].map(([k,q])=>[k,Math.round(q*grow())]);
+ else if(U[t].boss){const i=+t.slice(4),mult=1+Math.max(0,S.lvl-U[t].lv)*.08;U[t].hp=Math.round(BOSSBASE[i].hp*mult);U[t].dmg=Math.round(BOSSBASE[i].dmg*mult)}
+ else{const b=+(base||n);S.map[c]=t+':'+Math.round(b*grow())+':'+b}
+ baseFight(c,siege);
+};
+const special=(c,tile,info)=>{S.hold={c,v:S.map[c]};S.map[c]=tile;fight(c);if(B)B.special=info};
+const roll=table=>{let x=Math.random();for(const [p,r] of table){if((x-=p)<0)return r}return -1};
+const anySlot=()=>SKEYS[Math.random()*SKEYS.length|0];
+const baseEnd=end;
+end=function(won){
+ const sp=B.special,siege=B.siege,t=siege?null:S.map[B.c].split(':')[0],loc=S.loc;
+ baseEnd(won);
+ if(!won){world();return}
+ const out=[];
+ const bonusGold=Math.round((30+S.lvl*6)*S.gear.gold*.1);if(bonusGold){S.gold+=bonusGold;out.push('Серьга: +'+bonusGold+' золота.')}
+ for(const q of S.quests)if(q.k==='kill'&&q.t===t&&q.have<q.need)q.have++;
+ if(t&&U[t].boss){
+  const secret=sp?.type==='secret';
+  if(!secret){S.cool[loc]=S.wins+12;for(const q of S.quests)if(q.k==='boss'&&q.loc===loc)q.have=1}
+  const shards=secret?2:1;S.res.shard+=shards;out.push('Осколки +'+shards+'.');
+  const r=roll(secret?[[.07,3],[.18,2],[.35,1]]:[[.03,3],[.1,2],[.25,1]]);
+  if(r>=0){const it=addItem(anySlot(),r);out.push('Выпало: '+itemName(it)+' ('+RAR[r][0]+')!')}else out.push('Редкая вещь не выпала.');
+ }else if(t==='champion'){const r=roll([[.01,2],[.07,1],[.12,0]]);if(r>=0){const it=addItem(anySlot(),r);out.push('Трофей: '+itemName(it)+'.')}}
+ if(sp?.type==='raid'){S.raid=null;const g_=80*(sp.i+1);S.gold+=g_;out.push('Налёт отбит! +'+g_+' золота.')}
+ if(out.length){text+='\n'+out.join(' ')}world();
+};
+/* ---- налёты на замки ---- */
+const baseDay=newDay;
+newDay=function(){
+ let out=baseDay();
+ if(S.raid&&S.wins>=S.raid.until){S.own[S.raid.i]=0;out+='\nЗамок ('+BIOME[S.raid.i].n+') разграблен и потерян.';S.raid=null}
+ const mine=S.own.map((o,i)=>o?i:-1).filter(i=>i>=0);
+ if(!S.raid&&mine.length&&Math.random()<.4){const i=mine[Math.random()*mine.length|0];S.raid={i,until:S.wins+6};out+='\n⚔ Налёт на замок ('+BIOME[i].n+')! Отбей за 6 побед.'}
+ return out;
+};
+const baseCastle=castle;
+castle=function(i,ram,ward){
+ if(S.raid?.i===i){text='На ваш замок напали! Осталось побед до потери: '+Math.max(0,S.raid.until-S.wins)+'.';
+  return ui([['Отбить налёт',()=>special(S.map.indexOf('castle:'+i),['bandit','orc','champion'][i%3]+':'+(14+i*4),{type:'raid',i}),!OURS.some(k=>S.army[k]),'weapon'],['Уйти',()=>{text='';world()},false,'back']])}
+ baseCastle(i,ram,ward);
+};
+/* ---- жители ---- */
+const home=()=>{text='';world()};
+const back=['Уйти',home,false,'back'];
+const panel=(title,pic,buttons,cards)=>ui(buttons,true,[title,cards||[[pic,title]]]);
+function offers(){
+ const foes=[...new Set(BIOME[S.loc].foes.map(f=>f[0]).filter(k=>k!=='drake'))],t=foes[Math.random()*foes.length|0],res=['wood','iron','leather','herb','silver','crystal'][Math.random()*6|0];
+ return [{k:'kill',t,need:3,have:0},{k:'bring',res,need:6+S.loc*3},{k:'boss',loc:S.loc,need:1,have:0}];
+}
+const qText=q=>q.k==='kill'?'Разбить «'+U[q.t].n+'»: '+q.have+'/3':q.k==='bring'?'Принести '+RES[q.res]+': '+Math.min(S.res[q.res],q.need)+'/'+q.need:'Убить босса ('+BIOME[q.loc].n+'): '+q.have+'/1';
+const qDone=q=>q.k==='bring'?S.res[q.res]>=q.need:q.have>=q.need;
+function claim(i){
+ const q=S.quests[i];if(q.k==='bring')S.res[q.res]-=q.need;S.quests.splice(i,1);
+ const gold=60+S.lvl*15+(q.k==='boss'?200:0);S.gold+=gold;S.xp+=30+S.lvl*8;while(S.xp>=S.lvl*60){S.xp-=S.lvl*60;S.lvl++}
+ let msg='Награда: +'+gold+' золота.';if(q.k==='boss'){S.res.shard++;msg+=' Осколок +1.'}
+ if(Math.random()<.08){const it=addItem(anySlot(),1);msg+=' Подарок: '+itemName(it)+'!'}
+ save();journal(msg);
+}
+function journal(msg){
+ text=(typeof msg==='string'?msg+'\n':'')+(S.quests.length?S.quests.map((q,i)=>(i+1)+'. '+qText(q)).join('\n'):'Заданий нет. Найди Старейшину на карте.');
+ panel('Задания','scroll',[...S.quests.map((q,i)=>['Сдать задание '+(i+1),()=>claim(i),!qDone(q),'scroll']),back]);
+}
+function elder(){
+ S.offer=S.offer&&S.offer.loc===S.loc?S.offer:{loc:S.loc,list:offers()};
+ text='Старейшина: «Помоги нам, воин». Можно взять до 3 заданий.';
+ panel('Старейшина','npc_elder',[...S.offer.list.map((q,i)=>[qText({...q,have:0}).replace(/: \d+\/\d+$/,''),()=>{S.quests.push(q);S.offer.list.splice(i,1);if(!S.offer.list.length)S.offer=null;save();elder()},S.quests.length>=3,'scroll']),['Мои задания',journal,false,'banner'],back]);
+}
+function merchant(msg){
+ const price=350+S.lvl*40;
+ text=(typeof msg==='string'?msg+' ':'')+'Торговец: «Товар редкий, цены честные». Ресурсы: '+bag()+'.';
+ panel('Торговец','npc_merchant',[
+  ['Сундук с вещью ('+price+')',()=>{S.gold-=price;const it=addItem(anySlot(),roll([[.02,2],[.15,1],[.83,0]]));save();merchant('Внутри: '+itemName(it)+'.')},S.gold<price,'chest'],
+  ['Свиток огня (180)',()=>{S.gold-=180;S.scrolls++;save();merchant('Свиток куплен.')},S.gold<180,'scroll'],
+  ...['iron','leather','silver'].map(r=>['5 '+RES[r]+' (90)',()=>{S.gold-=90;S.res[r]+=5;save();merchant()},S.gold<90,r]),back]);
+}
+function seer(){
+ const known=S.seen[S.loc],price=150+S.loc*100;
+ text=known?'Провидица: «Камень на востоке светится. Ступай к нему, если не боишься».':'Провидица: «В этих землях спрятан путь к логову. За золото я покажу его».';
+ panel('Провидица','npc_seer',[['Открыть тайну ('+price+')',()=>{S.gold-=price;S.seen[S.loc]=1;save();seer()},known||S.gold<price,'secret'],back]);
+}
+function captain(){
+ const k=S.lvl>=10?'dragon':S.lvl>=6?'paladin':'knight',u=U[k],n=3,price=Math.round(u.cost*n*.85);
+ text='Капитан наёмников: «Мои ребята берут дорого, но дерутся честно». Доступен отряд: '+u.n+' ×'+n+'.';
+ panel('Капитан','npc_captain',[['Нанять ('+price+')',()=>{S.gold-=price;S.army[k]+=n;save();captain()},S.gold<price||S.lvl<3,k],back]);
+}
+function lair(c){
+ const ready=(S.secretAt[S.loc]||0)<=S.wins;
+ text=ready?'Тайный портал ведёт в логово: '+BOSS[S.loc][0]+'. Здесь шанс редкой добычи выше.':'Камень остыл. Вернись через '+(S.secretAt[S.loc]-S.wins)+' побед.';
+ S.seen[S.loc]=1;
+ panel('Тайный портал','secret',[['Войти в логово',()=>{S.secretAt[S.loc]=S.wins+20;special(c,'boss'+S.loc+':1',{type:'secret'})},!ready||!OURS.some(k=>S.army[k]),'gate'],back],[['boss'+S.loc,BOSS[S.loc][0]]]);
+}
+const NPC={npc_elder:elder,npc_merchant:merchant,npc_seer:seer,npc_captain:captain};
+const baseWalk=walk;
+walk=function(p){
+ const c=p[0],v=c===undefined?'':S.map[c];
+ if(NPC[v]||v==='secret'){busy=false;walking=false;pan={x:0,y:0};drawMap();return v==='secret'?lair(c):NPC[v]()}
+ baseWalk(p);
+};
+/* ---- инвентарь ---- */
+function inventory(slot,msg){
+ if(typeof slot!=='string'){
+  text=(msg?msg+'\n':'')+'Надето: '+(SKEYS.map(s=>S.inv.find(x=>x.id===S.equip[s])).filter(Boolean).map(itemName).join(', ')||'ничего')+'.';
+  return panel('Инвентарь','chest',[...SKEYS.map(s=>{const n=S.inv.filter(x=>x.s===s).length;return [SLOT[s].n+' ('+n+')',()=>inventory(s),!n,SLOT[s].i]}),back],
+   SKEYS.map(s=>{const it=S.inv.find(x=>x.id===S.equip[s]);return [SLOT[s].i,it?RAR[it.r][0]:'пусто',!it]}));
+ }
+ const q=SLOT[slot],items=S.inv.filter(x=>x.s===slot).sort((a,b)=>b.r-a.r),counts=[0,1,2,3].map(r=>items.filter(x=>x.r===r).length);
+ text=(msg?msg+' ':'')+q.n+'. '+RAR.map((r,i)=>counts[i]?r[0]+': '+counts[i]:'').filter(Boolean).join(', ')+'. Три одинаковых можно перековать в одну лучше.';
+ const uniq=[...new Set(items.map(x=>x.r))];
+ const btns=uniq.map(r=>{const on=items.some(x=>x.r===r&&x.id===S.equip[slot]);return [(on?'✓ ':'')+itemName({s:slot,r})+': '+bonus({s:slot,r}),()=>{S.equip[slot]=items.find(x=>x.r===r).id;recompute();save();inventory(slot,'Надето.')},on,q.i]});
+ for(const r of uniq)if(r<3&&counts[r]>=3){const gold=300*(r+1)**2,sh=[1,3,6][r],lv=[3,6,10][r];
+  btns.push(['Перековать 3 → '+RAR[r+1][0]+' ('+gold+' зол., '+sh+' оск., ур.'+lv+')',()=>{S.gold-=gold;S.res.shard-=sh;const gone=items.filter(x=>x.r===r).slice(-3);S.inv=S.inv.filter(x=>!gone.includes(x));const it=addItem(slot,r+1);save();inventory(slot,'Получено: '+itemName(it)+'!')},S.gold<gold||S.res.shard<sh||S.lvl<lv,'forge'])}
+ const spare=items.filter(x=>x.id!==S.equip[slot]);
+ if(spare.length){const worst=spare[spare.length-1];btns.push(['Продать: '+itemName(worst)+' (+'+RAR[worst.r][2]+')',()=>{S.gold+=RAR[worst.r][2];S.inv=S.inv.filter(x=>x!==worst);recompute();save();inventory(slot,'Продано.')},false,'chest'])}
+ btns.push(['Назад',()=>inventory(),false,'back']);
+ panel(q.n,q.i,btns,uniq.map(r=>[q.i,itemName({s:slot,r})]));
+}
+/* ---- крафт: дорого и с удачей ---- */
+forge=function(msg,j){
+ j=j===1;const list=SKEYS.filter(s=>!!SLOT[s].j===j),fee=150+S.lvl*20;
+ text=(typeof msg==='string'&&msg?msg+' ':'')+'Ковка: '+fee+' золота и материалы. Обычная 82%, редкая 16%, эпическая 2%.\n'+bag()+'.';
+ const b=list.map(s=>{const q=SLOT[s],need=Object.entries(q.c),ok=S.gold>=fee&&need.every(([r,n])=>S.res[r]>=n);
+  return [q.n+': '+need.map(([r,n])=>n+' '+RES[r]).join(', '),()=>{S.gold-=fee;for(const [r,n] of need)S.res[r]-=n;const it=addItem(s,roll([[.02,2],[.16,1],[.82,0]]));save();forge('Вышло: '+itemName(it)+' ('+RAR[it.r][0]+').',j?1:0)},!ok,q.i]});
+ b.push(['Назад',camp,false,'back']);
+ panel(j?'Ювелирная лавка':'Кузница',j?'ring':'forge',b,list.map(s=>{const it=S.inv.find(x=>x.id===S.equip[s]);return [SLOT[s].i,it?itemName(it):SLOT[s].n,!it]}));
+};
+/* ---- крепость: слабые войска уходят из найма ---- */
+camp=function(){
+ text='Армия: '+armyText()+'.\n'+bag()+'.';
+ const list=OURS.filter(k=>!(S.lvl>=(RETIRE[k]||99))&&S.lvl>=U[k].lv-2);
+ const b=list.map(k=>{const u=U[k],lock=S.lvl<u.lv;return [lock?u.n+': с '+u.lv+' ур.':'+1 '+u.n+' ('+u.cost+')',()=>{S.gold-=u.cost;S.army[k]++;save();camp()},lock||S.gold<u.cost,k]});
+ const sc=S.res.herb>=4&&S.res.crystal>=1;
+ b.push(['Свиток огня',()=>{S.res.herb-=4;S.res.crystal--;S.scrolls++;save();camp()},!sc,'scroll'],['Инвентарь',()=>inventory(),false,'chest'],['Кузница',forge,false,'forge'],['Ювелир',()=>forge('',1),false,'ring'],['Отряды',squads,false,'squads'],['Клан',clan,false,'banner'],['На карту',home,false,'tree']);
+ panel('Твоя крепость','hero',b,[['hero',RACE[race()].h+', ур. '+S.lvl],...OURS.filter(k=>S.army[k]).map(k=>[k,U[k].n+': '+S.army[k]])]);
+};
+function menu(){
+ text=RACE[race()].h+', уровень '+S.lvl+'. Побед: '+S.wins+'.\nАрмия: '+armyText()+'.';
+ const b=[];
+ if(ONLINE)b.push(['Рейтинг',rating],['Аккаунт',account]);
+ b.push(['Новая игра',()=>{text='Точно начать заново? Весь прогресс пропадёт.';ui([['Да, заново',()=>{S=fresh();ext();text='Новый поход начался.';world()}],['Нет',home]])}]);
+ b.push(['Назад',home,false,'back']);
+ panel('Меню','banner',b,OURS.filter(k=>S.army[k]).map(k=>[k,U[k].n+': '+S.army[k]]));
+}
+/* ---- мрачнее и живее: дороги, камни, туман ---- */
+const baseGround=ground;
+ground=function(x,y,X,Y,w,h,bi){
+ baseGround(x,y,X,Y,w,h,bi);
+ const row=y===2||y===9||y===16,col=x===2||x===10||x===17,n=(x*53+y*29)%11;
+ if((row&&x>=1&&x<=18)||(col&&y>=1&&y<=18)){g.fillStyle='rgba(96,70,42,.55)';g.fillRect(X+(col&&!row?3:0),Y+(row&&!col?4:0),col&&!row?10:16.3,row&&!col?9:16.3);
+  O('rgba(40,28,16,.35)',X+3+n,Y+6+n%5,1.2,.8,0);O('rgba(225,200,160,.25)',X+12-n%6,Y+10,1,.7,0)}
+ else if(n<2){O('rgba(0,0,0,.3)',X+9,Y+11,2.6,1.6,0);O('#8b8578',X+8.5,Y+10,2.2,1.5,0)}
+};
 /* ===== ОНЛАЙН: впишите адрес проекта и ПУБЛИЧНЫЙ ключ (anon / publishable) ===== */
 const SUPABASE_URL='https://zqbajvkrleqpjzavzivn.supabase.co',SUPABASE_KEY='sb_publishable_MkEiaOcOeUrBx6Ush9gPnA_Ru8xWKE_';
 const ONLINE=!!(SUPABASE_URL&&SUPABASE_KEY),SES='ashlord_ses';
