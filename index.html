@@ -657,12 +657,14 @@ forge=function(msg,j){
  panel(j?'Ювелирная лавка':'Кузница',j?'ring':'forge',b,list.map(s=>{const it=S.inv.find(x=>x.id===S.equip[s]);return [SLOT[s].i,it?itemName(it):SLOT[s].n,!it]}));
 };
 /* ---- крепость: слабые войска уходят из найма ---- */
+let hireN=1; /* 1, 10 или 0 = на всё золото */
 camp=function(){
  text='Армия: '+armyText()+'.\n'+bag()+'.';
- const list=OURS.filter(k=>!(S.lvl>=(RETIRE[k]||99))&&S.lvl>=U[k].lv-2);
- const b=list.map(k=>{const u=U[k],lock=S.lvl<u.lv;return [lock?u.n+': с '+u.lv+' ур.':'+1 '+u.n+' ('+u.cost+')',()=>{S.gold-=u.cost;S.army[k]++;save();camp()},lock||S.gold<u.cost,k]});
+ const list=OURS.filter(k=>!(S.lvl>=(RETIRE[k]||Infinity))&&S.lvl>=U[k].lv-2);
+ const b=list.map(k=>{const u=U[k],lock=S.lvl<u.lv;const q=hireN||Math.max(1,Math.floor(S.gold/u.cost)),price=q*u.cost;
+  return [lock?u.n+': с '+u.lv+' ур.':'+'+q+' '+u.n+' ('+price+')',()=>{S.gold-=price;S.army[k]+=q;save();camp()},lock||S.gold<price,k]});
  const sc=S.res.herb>=4&&S.res.crystal>=1;
- b.push(['Свиток огня',()=>{S.res.herb-=4;S.res.crystal--;S.scrolls++;save();camp()},!sc,'scroll'],['Инвентарь',()=>inventory(),false,'chest'],['Кузница',forge,false,'forge'],['Ювелир',()=>forge('',1),false,'ring'],['Отряды',squads,false,'squads'],['Клан',clan,false,'banner'],['На карту',home,false,'tree']);
+ b.push(['Нанимать: '+(hireN?'по '+hireN:'на всё'),()=>{hireN=hireN===1?10:hireN===10?0:1;camp()},false,'squads'],['Свиток огня',()=>{S.res.herb-=4;S.res.crystal--;S.scrolls++;save();camp()},!sc,'scroll'],['Инвентарь',()=>inventory(),false,'chest'],['Кузница',forge,false,'forge'],['Ювелир',()=>forge('',1),false,'ring'],['Отряды',squads,false,'squads'],['Клан',clan,false,'banner'],['На карту',home,false,'tree']);
  panel('Твоя крепость','hero',b,[['hero',RACE[race()].h+', ур. '+S.lvl],...OURS.filter(k=>S.army[k]).map(k=>[k,U[k].n+': '+S.army[k]])]);
 };
 function menu(){
